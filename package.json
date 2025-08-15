@@ -7,14 +7,25 @@
     "dev": "ts-node-dev src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-  "test": "vitest",
-  "test:run": "vitest run",
-  "test:watch": "vitest --watch",
-  "test:coverage": "vitest run --coverage",
-  "test:ci": "vitest run --coverage --reporter=verbose",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "test:unit": "vitest run tests/unit/*.test.ts",
+    "test:e2e": "vitest run tests/api.test.ts",
+    "test:watch": "vitest --watch",
+    "test:coverage": "vitest run --coverage",
+    "test:coverage:c8": "c8 -r text -r lcov -r html vitest run",
+    "test:ci": "vitest run --reporter=verbose",
+    "lint": "eslint . --ext .ts",
+    "lint:fix": "eslint . --ext .ts --fix",
+    "format": "prettier --write .",
     "docker:up": "docker compose up api db",
     "docker:rebuild": "docker compose up --build api db",
-    "docker:down": "docker compose down --remove-orphans"
+    "docker:down": "docker compose down --remove-orphans",
+    "postman:export": "ts-node scripts/export-postman.ts",
+    "postman:collection": "pnpm dlx openapi-to-postmanv2 -s artifacts/postman/openapi.json -o artifacts/postman/collection.json -p",
+    "postman:patch": "ts-node scripts/patch-postman-collection.ts",
+    "postman:run": "pnpm dlx newman run artifacts/postman/collection.json -e artifacts/postman/favorites-api-local.postman_environment.json --verbose",
+    "postman:bootstrap": "pnpm -s run -s postman:export && pnpm -s run -s postman:collection && pnpm -s run -s postman:patch"
   },
   "keywords": [],
   "author": "",
@@ -36,6 +47,12 @@
     "zod": "^3.22.2"
   },
   "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "eslint": "^9.9.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.1.3",
+    "prettier": "^3.3.3",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.17",
     "@types/express-rate-limit": "^5.1.3",
@@ -49,7 +66,9 @@
     "ts-node": "^10.9.1",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.2.2",
-    "vitest": "^0.34.1"
+    "vitest": "^1.6.0",
+    "@vitest/coverage-v8": "^1.6.0",
+    "c8": "^9.1.0"
   },
   "packageManager": "pnpm@10.14.0+sha512.ad27a79641b49c3e481a16a805baa71817a04bbe06a38d17e60e2eaee83f6a146c6a688125f5792e48dd5ba30e7da52a5cda4c3992b9ccf333f9ce223af84748"
 }

@@ -6,39 +6,75 @@ Simple Node.js + TypeScript API to manage clients and their favorite products (f
 
 - [Aiqfome Favorites API](#aiqfome-favorites-api)
   - [Table of Contents](#table-of-contents)
+  - [Design rationale](#design-rationale)
   - [Features](#features)
+  - [Folder structure](#folder-structure)
   - [Development](#development)
+    - [Products listing at scale](#products-listing-at-scale)
   - [Build](#build)
-  - [Docker](#docker)
+  - [Docker (recommended)](#docker-recommended)
     - [Docker Compose (API + Postgres)](#docker-compose-api--postgres)
       - [Authentication \& Admin Seed](#authentication--admin-seed)
       - [Security \& Hardening](#security--hardening)
     - [Environment Variables](#environment-variables)
+  - [API docs \& Postman artifacts](#api-docs--postman-artifacts)
   - [Scaling Notes](#scaling-notes)
   - [Português (Brasil)](#português-brasil)
     - [Visão Geral](#visão-geral)
+    - [Racionalização das escolhas do design](#racionalização-das-escolhas-do-design)
     - [Funcionalidades](#funcionalidades)
     - [Desenvolvimento](#desenvolvimento)
     - [Build (Compilação)](#build-compilação)
-    - [Docker Compose](#docker-compose)
+    - [Docker Compose (recomendado)](#docker-compose-recomendado)
       - [Autenticação \& Usuário Admin](#autenticação--usuário-admin)
       - [Segurança \& Hardening](#segurança--hardening)
+  - [Próximos / recomendados\*\*](#próximos--recomendados)
     - [Variáveis de Ambiente (ver `.env.example`)](#variáveis-de-ambiente-ver-envexample)
     - [Escalabilidade / Próximos Passos](#escalabilidade--próximos-passos)
-  - [License](#license)
+    - [Listagem de produtos em escala](#listagem-de-produtos-em-escala)
+
+## Design rationale
+
+This API deliberately uses Express instead of heavier frameworks such as NestJS or Next.js because:
+
+- Simplicity and flexibility – Express is a fast, unopinionated, minimalist web framework (see the official docs at [expressjs.com](https://expressjs.com/)). It adds a thin layer of routing and middleware without hiding Node.js features, so adding JWT authentication, rate limiting, caching, or logging is straightforward, and you can structure your code however you like. For a small API with no front-end, frameworks like Next.js (designed for React-based server-rendered pages) or NestJS (which adds Angular-style modules and dependency injection) introduce unnecessary complexity. NestJS even uses Express under the hood, so Express middleware can be reused when the project grows.
+
+- Clear separation of concerns – The code is organised into controllers, services, and repositories. This hints at a hexagonal (ports-and-adapters) approach, where domain logic sits at the core and communicates with external systems through abstract ports. By isolating business rules from frameworks and infrastructure, it becomes easy to swap the HTTP framework or database by providing new adapters while leaving the core untouched. This design also makes unit testing simpler because the core can be tested in isolation.
+
+- Clean and SOLID principles – Clean architecture emphasises separating the core from user interfaces, databases, and other external concerns, and inverting dependencies so that outer layers depend on abstractions defined in the core. The single-responsibility principle (part of SOLID) states that each class should have only one reason to change. In this project, controllers handle HTTP details, services handle business logic, and repositories handle persistence. Following these principles makes the code easier to understand, test, and extend.
+
+By using Express as a lightweight foundation and organising the code with hexagonal and clean-architecture patterns, the project remains easy to maintain today and ready to scale tomorrow.
 
 ## Features
 
- - CRUD for clients (soft delete)
- - Add / list / remove favorites with product snapshot
- - FakeStore product fetch with in-memory TTL cache
- - JWT auth middleware + /v1/login demo endpoint + /v1/me current user
- - Admin seed user (env-configurable) with role-based (admin) example endpoint
- - Centralized error handling
- - OpenAPI (Swagger UI) at /docs
- - Rate limiting (global + login-specific), CORS, logging (pino)
- - Health & readiness probes (/healthz, /ready)
- - Security headers (helmet), password hashing (bcrypt), lockout/backoff on failed logins
+- CRUD for clients (soft delete)
+- Add / list / remove favorites with product snapshot
+- FakeStore product fetch with in-memory TTL cache
+- JWT auth middleware + /v1/login demo endpoint + /v1/me current user
+- Admin seed user (env-configurable) with role-based (admin) example endpoint
+- Centralized error handling
+- OpenAPI (Swagger UI) at /docs
+- Rate limiting (global + login-specific), CORS, logging (pino)
+- Health & readiness probes (/healthz, /ready)
+- Security headers (helmet), password hashing (bcrypt), lockout/backoff on failed logins
+
+## Folder structure
+
+This service follows a clean layering that maps to common Clean/Hexagonal Architecture terms:
+
+- `src/domain` — pure domain (entities, errors, repository interfaces). No framework or IO code.
+- `src/application` — use cases/business rules orchestrating domain and ports.
+- `src/infra` — adapters and IO (HTTP server, external services, persistence implementations).
+  - `infra/http` — Express server, routes, middlewares, Swagger wiring.
+  - `infra/persistence` — in-memory and Postgres repositories; `pg/` contains DB-specific code.
+  - `infra/external` — HTTP clients for third-party APIs (e.g., FakeStore).
+- `src/config` — environment and runtime configuration.
+- `scripts/` — maintenance/export scripts (OpenAPI → Postman, etc.).
+- `migrations/` — SQL migrations applied on startup when Postgres is configured.
+- `tests/` — unit and e2e tests (Vitest).
+- `artifacts/postman` — generated API artifacts (OpenAPI JSON, Postman collection, env).
+
+The key idea: domain and application are framework-agnostic; infra can be swapped without touching core logic.
 
 ## Development
 
@@ -55,6 +91,18 @@ Run tests:
 pnpm test
 ```
 
+Other useful scripts:
+
+- Tests: `pnpm test:unit`, `pnpm test:e2e`, `pnpm test:watch`, `pnpm test:coverage`, `pnpm test:coverage:c8`, `pnpm test:ci`
+- Lint/format: `pnpm lint`, `pnpm lint:fix`, `pnpm format`
+- Docker helpers: `pnpm docker:up`, `pnpm docker:rebuild`, `pnpm docker:down`
+
+### Products listing at scale
+
+- When database env vars are set, `/v1/products` uses the `products` table with server-side filters and pagination. Apply migrations (004_products.sql) and populate via a periodic sync from FakeStore API.
+- Without DB config, it falls back to querying FakeStore and filtering in-memory (suitable for dev only).
+- Caveat: The product sync included here is a simple initial pull to make the table usable. For production, schedule a periodic sync (cron/worker) and add monitoring/retries.
+
 ## Build
 
 ```bash
@@ -62,7 +110,7 @@ pnpm build
 pnpm start
 ```
 
-## Docker
+## Docker (recommended)
 
 Build image:
 
@@ -156,22 +204,12 @@ Current safeguards (demo scope):
 - Exponential backoff & temporary lockout: repeated failed logins incur increasing delay (resets on success). Stored in-memory (not distributed – resets on restart).
 - Error responses avoid leaking whether a user (admin) exists beyond generic invalid credentials messaging.
 
-Planned / recommended next steps:
-
-- Switch to Argon2id (memory-hard) or configurable bcrypt cost via env.
-- Persist lockout counters & rate limit keys in Redis for horizontal scaling.
-- CSRF protection (if a browser-based client with cookies is introduced).
-- Input schema validation (e.g. Zod) for auth & mutation endpoints.
-- Per-user credential management (registration, password reset flows).
-- Refresh token rotation & short-lived access tokens.
-- Threat model & dedicated SECURITY.md documenting assumptions.
-
 ### Environment Variables
 
 Core:
 
 - `PORT` (default 3000)
-- `JWT_SECRET` (default 'supersecret' – must override in production)
+- `JWT_SECRET` (default 'supersecret')
 
 External API:
 
@@ -187,6 +225,20 @@ Admin seed (demo auth/testing):
 - `ADMIN_USER_ID`, `ADMIN_USER_EMAIL`, `ADMIN_USER_NAME`, `ADMIN_PASSWORD` (bcrypt-hashed on startup)
 
 See `.env.example` for a complete template.
+
+## API docs & Postman artifacts
+
+- Swagger UI is served from the running app at `/docs`.
+- Scripts generate OpenAPI and Postman assets into `artifacts/postman/`:
+  - `pnpm postman:export` → writes `openapi.json` from the live app/spec
+  - `pnpm postman:collection` → converts OpenAPI → `collection.json`
+  - `pnpm postman:patch` → applies small tweaks (auth, examples) to the collection
+  - `pnpm postman:bootstrap` → runs all of the above
+  - `pnpm postman:run` → executes the collection with Newman using the local environment
+- Notes:
+  - Files under `artifacts/postman/*.json` are generated; prefer regenerating over manual edits.
+  - You can import `collection.json` and `favorites-api-local.postman_environment.json` into Postman/Hoppscotch.
+  - Override BASE_URL for export: `BASE_URL=http://localhost:3001 pnpm postman:export`.
 
 ## Scaling Notes
 
@@ -211,6 +263,18 @@ Next steps for production hardening:
 
 API simples em Node.js + TypeScript para gerenciar clientes e seus produtos favoritos (dados vindos da FakeStore API). Inclui autenticação JWT (demo), repositórios em memória ou Postgres, cache em memória, observabilidade (métricas Prometheus, logs estruturados, IDs de correlação), tratamento de erros padronizado e testes e2e com Vitest.
 
+### Racionalização das escolhas do design
+
+Esta API usa propositalmente Express em vez de frameworks mais pesados como NestJS ou Next.js porque:
+
+- Simplicidade e flexibilidade – Express é um framework web rápido, não opinativo e minimalista (veja a documentação oficial em [expressjs.com](https://expressjs.com/)). Ele adiciona uma camada fina de roteamento e middlewares sem esconder os recursos do Node.js, então adicionar autenticação JWT, rate limiting, cache ou logging é direto e você pode estruturar o código como preferir. Para uma API pequena, sem front-end, frameworks como Next.js (focado em páginas server-rendered para React) ou NestJS (que adiciona módulos e injeção de dependências no estilo Angular) trazem complexidade desnecessária. O NestJS inclusive usa Express por baixo dos panos, permitindo reaproveitar middlewares do Express quando o projeto crescer.
+
+- Separação clara de responsabilidades – O código é organizado em controllers, services e repositories. Isso indica uma abordagem hexagonal (ports-and-adapters), em que a lógica de domínio fica no núcleo e se comunica com sistemas externos por meio de portas abstratas. Ao isolar as regras de negócio de frameworks e infraestrutura, fica fácil trocar o framework HTTP ou o banco de dados fornecendo novos adapters, sem tocar no núcleo. Essa organização também facilita testes unitários, pois o core pode ser testado em isolamento.
+
+- Princípios Clean e SOLID – Clean Architecture enfatiza separar o núcleo de interfaces de usuário, bancos de dados e outras preocupações externas, invertendo dependências para que camadas externas dependam de abstrações definidas no core. O princípio da responsabilidade única (parte do SOLID) diz que cada classe deve ter apenas um motivo para mudar. Neste projeto, controllers lidam com detalhes HTTP, services com a lógica de negócio e repositories com persistência. Seguir esses princípios torna o código mais fácil de entender, testar e evoluir.
+
+Ao usar Express como base leve e organizar o código com padrões de arquitetura hexagonal e clean, o projeto permanece fácil de manter hoje e pronto para escalar amanhã.
+
 ### Funcionalidades
 
 - CRUD de clientes (soft delete)
@@ -223,7 +287,7 @@ API simples em Node.js + TypeScript para gerenciar clientes e seus produtos favo
 - Rate limiting (global + login), CORS, logging (pino), IDs de correlação
 - Health (/healthz) e readiness (/ready)
 - Cabeçalhos de segurança (helmet), hashing de senha (bcrypt), lockout/backoff em falhas de login
-- Métricas Prometheus em /metrics (HTTP, chamadas externas, circuito)
+- Métricas Prometheus em /metrics (HTTP, chamadas externas)
 
 ### Desenvolvimento
 
@@ -238,6 +302,13 @@ Testes:
 pnpm test
 ```
 
+Outros scripts úteis:
+
+- Testes: `pnpm test:unit`, `pnpm test:e2e`, `pnpm test:watch`, `pnpm test:coverage`, `pnpm test:coverage:c8`, `pnpm test:ci`
+- Lint/format: `pnpm lint`, `pnpm lint:fix`, `pnpm format`
+- Docker: `pnpm docker:up`, `pnpm docker:rebuild`, `pnpm docker:down`
+- Postman/OpenAPI: `pnpm postman:export`, `pnpm postman:collection`, `pnpm postman:patch`, `pnpm postman:bootstrap`, `pnpm postman:run`
+
 ### Build (Compilação)
 
 ```bash
@@ -245,7 +316,7 @@ pnpm build
 pnpm start
 ```
 
-### Docker Compose
+### Docker Compose (recomendado)
 
 API unificada (hot reload) + Postgres:
 
@@ -318,15 +389,15 @@ Controles atuais (escopo demo):
 - Rate limiting: limitador global + limitador específico de login (mais restrito).
 - Backoff exponencial & lockout temporário: falhas repetidas aumentam atraso (reinicia no sucesso). Armazenado em memória (reinicia ao subir o processo).
 
-Próximos / recomendados:
+## Próximos / recomendados**
 
-- Migrar para Argon2id ou custo configurável do bcrypt.
-- Persistir contadores de lockout/rate em Redis para escala horizontal.
-- CSRF (caso clientes web com cookies) e CORS mais restrito.
-- Validação de entrada (Zod) para endpoints de autenticação e mutação.
-- Gerenciamento de credenciais por usuário (registro, reset de senha).
-- Refresh tokens com rotação e revogação.
-- Documento de ameaça (threat model) e SECURITY.md.
+- Argon2id ou custo configurável do bcrypt
+- Lockout/rate em Redis
+- CSRF/CORS restrito
+- Validação (Zod) em autenticação/mutação
+- Gestão de credenciais (registro/reset)
+- Refresh tokens/rotação/revogação
+- SECURITY.md e threat model
 
 ### Variáveis de Ambiente (ver `.env.example`)
 
@@ -365,7 +436,8 @@ Próximos para produção:
 - Base de imagem minimalista e usuário não-root.
 - Documentação SECURITY.md e threat model.
 
+### Listagem de produtos em escala
 
-## License
-
-MIT
+- Quando variáveis de BD estão definidas, o endpoint `/v1/products` usa a tabela `products` com filtros e paginação no servidor. Aplique as migrações (004_products.sql) e popule via sincronização periódica com a FakeStore API.
+- Sem BD configurado, o endpoint faz fallback para consultar a FakeStore diretamente e filtrar em memória (apenas para desenvolvimento).
+- Observação: A sincronização de produtos incluída aqui é um pull inicial simples para tornar a tabela utilizável. Em produção, agendar uma sincronização periódica (cron/worker) e inclua monitoramento e retentativas.

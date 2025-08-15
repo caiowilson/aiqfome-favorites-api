@@ -5,12 +5,12 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-  reporters: process.env.CI ? ['verbose'] : ['default'],
+    reporters: process.env.CI ? ['verbose'] : ['default'],
     coverage: {
-      enabled: false,
+      enabled: true,
       provider: 'v8',
       reportsDirectory: './coverage',
       reporter: ['text', 'html', 'lcov']
     }
-  },
+  }
 });
