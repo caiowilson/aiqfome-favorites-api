@@ -28,8 +28,9 @@ export const env = {
   dbPassword: process.env.DB_PASSWORD || 'app',
   dbName: process.env.DB_NAME || 'app',
   /** Timeout (ms) for external FakeStore fetches */
-  productFetchTimeoutMs: process.env.PRODUCT_FETCH_TIMEOUT_MS ? Number(process.env.PRODUCT_FETCH_TIMEOUT_MS) : 3000
-  ,
+  productFetchTimeoutMs: process.env.PRODUCT_FETCH_TIMEOUT_MS
+    ? Number(process.env.PRODUCT_FETCH_TIMEOUT_MS)
+    : 3000,
   /** Optional admin user seeding (for local auth testing) */
   adminUserId: process.env.ADMIN_USER_ID || 'admin-user',
   adminUserEmail: process.env.ADMIN_USER_EMAIL || 'admin@example.com',
