@@ -6,7 +6,8 @@ import { DeleteClientUseCase } from '../../../application/clients/DeleteClientUs
 import { clientRepo } from '../../persistence/repositories';
 import { z } from 'zod';
 import { authMiddleware } from '../middlewares/auth';
-import { ownershipMiddleware, enforceClientOwnership } from '../middlewares/ownership';
+import { ownershipMiddleware, loadClientAndAuthorize } from '../middlewares/ownership';
+import { getPagination } from '../utils/pagination';
 
 /**
  * Router for client resources. Defines CRUD endpoints for clients and
@@ -66,12 +67,12 @@ const deleteClient = new DeleteClientUseCase(clientRepo);
 router.post('/', authMiddleware, async (req, res, next) => {
   const schema = z.object({
     name: z.string().min(1),
-    email: z.string().email(),
+    email: z.string().email()
   });
   try {
     const data = schema.parse(req.body);
-  const user = (req as any).user as { id: string };
-  const client = await createClient.execute({ ...data, ownerId: user.id });
+    const user = (req as any).user as { id: string };
+    const client = await createClient.execute({ ...data, ownerId: user.id });
     return res.status(201).json(client);
   } catch (err) {
     return next(err);
@@ -108,9 +109,9 @@ router.post('/', authMiddleware, async (req, res, next) => {
  */
 router.get('/', authMiddleware, async (req, res, next) => {
   try {
-    const qp = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20) }).parse(req.query);
+    const qp = getPagination(req.query);
     const user = (req as any).user as { id: string };
-    const start = (qp.page - 1) * qp.limit;
+    const start = qp.start;
     // If underlying repo supports findPage use it; else fallback to slice
     const repoAny: any = clientRepo;
     if (typeof repoAny.findPage === 'function') {
@@ -149,18 +150,15 @@ router.get('/', authMiddleware, async (req, res, next) => {
  *         content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
  *       401: { description: Não autenticado, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
  */
-router.get('/:id', authMiddleware, ownershipMiddleware, async (req, res, next) => {
-  try {
-    const client = await clientRepo.findById(req.params.id);
-    if (!client) {
-      return res.status(404).json({ message: 'Client not found' });
-    }
-  enforceClientOwnership(client, req);
-    return res.json(client);
-  } catch (err) {
-    return next(err);
+router.get(
+  '/:id',
+  authMiddleware,
+  ownershipMiddleware,
+  loadClientAndAuthorize,
+  async (req, res) => {
+    return res.json((req as any).client);
   }
-});
+);
 
 // Update a client
 /**
@@ -194,22 +192,25 @@ router.get('/:id', authMiddleware, ownershipMiddleware, async (req, res, next) =
  *       401: { description: Não autenticado }
  *       422: { description: Erro de validação }
  */
-router.patch('/:id', authMiddleware, ownershipMiddleware, async (req, res, next) => {
-  const schema = z.object({
-    name: z.string().min(1).optional(),
-    email: z.string().email().optional(),
-  });
-  try {
-    const data = schema.parse(req.body);
-  const existing = await clientRepo.findById(req.params.id);
-  if (!existing) return res.status(404).json({ message: 'Client not found' });
-  enforceClientOwnership(existing, req);
-    const client = await updateClient.execute(req.params.id, data);
-    return res.json(client);
-  } catch (err) {
-    return next(err);
+router.patch(
+  '/:id',
+  authMiddleware,
+  ownershipMiddleware,
+  loadClientAndAuthorize,
+  async (req, res, next) => {
+    const schema = z.object({
+      name: z.string().min(1).optional(),
+      email: z.string().email().optional()
+    });
+    try {
+      const data = schema.parse(req.body);
+      const client = await updateClient.execute(req.params.id, data);
+      return res.json(client);
+    } catch (err) {
+      return next(err);
+    }
   }
-});
+);
 
 // Soft delete a client
 /**
@@ -228,16 +229,19 @@ router.patch('/:id', authMiddleware, ownershipMiddleware, async (req, res, next)
  *       404: { description: Não encontrado }
  *       401: { description: Não autenticado }
  */
-router.delete('/:id', authMiddleware, ownershipMiddleware, async (req, res, next) => {
-  try {
-  const existing = await clientRepo.findById(req.params.id);
-  if (!existing) return res.status(404).json({ message: 'Client not found' });
-  enforceClientOwnership(existing, req);
-    await deleteClient.execute(req.params.id);
-    return res.status(204).send();
-  } catch (err) {
-    return next(err);
+router.delete(
+  '/:id',
+  authMiddleware,
+  ownershipMiddleware,
+  loadClientAndAuthorize,
+  async (req, res, next) => {
+    try {
+      await deleteClient.execute(req.params.id);
+      return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
   }
-});
+);
 
 export { router as clientsRouter };

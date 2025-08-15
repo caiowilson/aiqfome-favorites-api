@@ -5,7 +5,8 @@ import { RemoveFavoriteUseCase } from '../../../application/favorites/RemoveFavo
 import { clientRepo, favoriteRepo } from '../../persistence/repositories';
 import { z } from 'zod';
 import { authMiddleware } from '../middlewares/auth';
-import { ownershipMiddleware, enforceClientOwnership } from '../middlewares/ownership';
+import { ownershipMiddleware, loadClientAndAuthorize } from '../middlewares/ownership';
+import { getPagination } from '../utils/pagination';
 
 /**
  * Router for favourites. Handles adding, listing and removing favourite
@@ -51,19 +52,23 @@ const removeFavourite = new RemoveFavoriteUseCase(clientRepo, favoriteRepo);
  *       401: { description: Não autenticado }
  *       422: { description: Erro de validação }
  */
-router.post('/:clientId/favorites', authMiddleware, ownershipMiddleware, async (req, res, next) => {
-  const schema = z.object({ productId: z.coerce.number().int().positive() });
-  try {
-    const data = schema.parse(req.body);
-  const client = await clientRepo.findById(req.params.clientId);
-  if (!client) return res.status(404).json({ message: 'Client not found' });
-  enforceClientOwnership(client, req);
-  const fav = await addFavourite.execute(req.params.clientId, data.productId);
-    return res.status(201).json(fav);
-  } catch (err) {
-    return next(err);
+router.post(
+  '/:clientId/favorites',
+  authMiddleware,
+  ownershipMiddleware,
+  loadClientAndAuthorize,
+  async (req, res, next) => {
+    const schema = z.object({ productId: z.coerce.number().int().positive() });
+    try {
+      const data = schema.parse(req.body);
+      // client already loaded/authorized by middleware
+      const fav = await addFavourite.execute(req.params.clientId, data.productId);
+      return res.status(201).json(fav);
+    } catch (err) {
+      return next(err);
+    }
   }
-});
+);
 
 // List all favourites of a client
 /**
@@ -87,26 +92,29 @@ router.post('/:clientId/favorites', authMiddleware, ownershipMiddleware, async (
  *       401: { description: Não autenticado }
  *       422: { description: Erro de validação }
  */
-router.get('/:clientId/favorites', authMiddleware, ownershipMiddleware, async (req, res, next) => {
-  try {
-	const client = await clientRepo.findById(req.params.clientId);
-	if (!client) return res.status(404).json({ message: 'Client not found' });
-	enforceClientOwnership(client, req);
-    const qp = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20) }).parse(req.query);
-    const start = (qp.page - 1) * qp.limit;
-    const anyFav: any = favoriteRepo;
-    if (typeof anyFav.findPageByClient === 'function') {
-      const { rows, total } = await anyFav.findPageByClient(req.params.clientId, start, qp.limit);
-      return res.json({ page: qp.page, limit: qp.limit, total, data: rows });
+router.get(
+  '/:clientId/favorites',
+  authMiddleware,
+  ownershipMiddleware,
+  loadClientAndAuthorize,
+  async (req, res, next) => {
+    try {
+      const qp = getPagination(req.query);
+      const start = qp.start;
+      const anyFav: any = favoriteRepo;
+      if (typeof anyFav.findPageByClient === 'function') {
+        const { rows, total } = await anyFav.findPageByClient(req.params.clientId, start, qp.limit);
+        return res.json({ page: qp.page, limit: qp.limit, total, data: rows });
+      }
+      // fallback to in-memory list + slice
+      const list = await listFavourites.execute(req.params.clientId);
+      const paged = list.slice(start, start + qp.limit);
+      return res.json({ page: qp.page, limit: qp.limit, total: list.length, data: paged });
+    } catch (err) {
+      return next(err);
     }
-    // fallback to in-memory list + slice
-    const list = await listFavourites.execute(req.params.clientId);
-    const paged = list.slice(start, start + qp.limit);
-    return res.json({ page: qp.page, limit: qp.limit, total: list.length, data: paged });
-  } catch (err) {
-    return next(err);
   }
-});
+);
 
 // Remove a favourite product
 /**
@@ -129,17 +137,20 @@ router.get('/:clientId/favorites', authMiddleware, ownershipMiddleware, async (r
  *       404: { description: Cliente ou favorito não encontrado }
  *       401: { description: Não autenticado }
  */
-router.delete('/:clientId/favorites/:productId', authMiddleware, ownershipMiddleware, async (req, res, next) => {
-  try {
-    const productId = Number(req.params.productId);
-  const client = await clientRepo.findById(req.params.clientId);
-  if (!client) return res.status(404).json({ message: 'Client not found' });
-  enforceClientOwnership(client, req);
-    await removeFavourite.execute(req.params.clientId, productId);
-    return res.status(204).send();
-  } catch (err) {
-    return next(err);
+router.delete(
+  '/:clientId/favorites/:productId',
+  authMiddleware,
+  ownershipMiddleware,
+  loadClientAndAuthorize,
+  async (req, res, next) => {
+    try {
+      const productId = Number(req.params.productId);
+      await removeFavourite.execute(req.params.clientId, productId);
+      return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
   }
-});
+);
 
 export { router as favoritesRouter };
