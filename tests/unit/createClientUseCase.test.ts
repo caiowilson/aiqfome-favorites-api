@@ -19,6 +19,8 @@ describe('CreateClientUseCase', () => {
     const repo = new InMemoryClientRepository();
     const usecase = new CreateClientUseCase(repo);
     await usecase.execute({ name: 'A', email: 'dup@example.com', ownerId: 'u1' });
-    await expect(usecase.execute({ name: 'B', email: 'dup@example.com', ownerId: 'u2' })).rejects.toBeInstanceOf(EmailAlreadyExistsError);
+    await expect(
+      usecase.execute({ name: 'B', email: 'dup@example.com', ownerId: 'u2' })
+    ).rejects.toBeInstanceOf(EmailAlreadyExistsError);
   });
 });

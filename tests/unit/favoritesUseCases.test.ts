@@ -8,7 +8,13 @@ import { FavoriteAlreadyExistsError } from '../../src/domain/errors';
 
 // Stub getProductById to avoid network
 vi.mock('../../src/infra/external/FakeStoreService', () => ({
-  getProductById: async (id: number) => ({ id, title: 'P'+id, image: 'img', price: 1.23, rating: { rate: 4, count: 10 } })
+  getProductById: async (id: number) => ({
+    id,
+    title: 'P' + id,
+    image: 'img',
+    price: 1.23,
+    rating: { rate: 4, count: 10 }
+  })
 }));
 
 describe('Favorite use cases', () => {
@@ -20,8 +26,12 @@ describe('Favorite use cases', () => {
     const rem = new RemoveFavoriteUseCase(clients, favs);
 
     const ownerId = 'u1';
-    const c = await (await import('../../src/application/clients/CreateClientUseCase')).CreateClientUseCase.prototype.execute.call(
-      new (await import('../../src/application/clients/CreateClientUseCase')).CreateClientUseCase(clients),
+    const c = await (
+      await import('../../src/application/clients/CreateClientUseCase')
+    ).CreateClientUseCase.prototype.execute.call(
+      new (await import('../../src/application/clients/CreateClientUseCase')).CreateClientUseCase(
+        clients
+      ),
       { name: 'X', email: 'x@example.com', ownerId }
     );
 
@@ -40,8 +50,14 @@ describe('Favorite use cases', () => {
     const clients = new InMemoryClientRepository();
     const favs = new InMemoryFavoriteRepository();
     const add = new AddFavoriteUseCase(clients, favs);
-    const { CreateClientUseCase } = await import('../../src/application/clients/CreateClientUseCase');
-    const c = await new CreateClientUseCase(clients).execute({ name: 'X', email: 'dup@example.com', ownerId: 'u2' });
+    const { CreateClientUseCase } = await import(
+      '../../src/application/clients/CreateClientUseCase'
+    );
+    const c = await new CreateClientUseCase(clients).execute({
+      name: 'X',
+      email: 'dup@example.com',
+      ownerId: 'u2'
+    });
     await add.execute(c.id, 1);
     await expect(add.execute(c.id, 1)).rejects.toBeInstanceOf(FavoriteAlreadyExistsError);
   });
