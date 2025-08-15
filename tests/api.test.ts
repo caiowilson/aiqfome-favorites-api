@@ -18,14 +18,15 @@ beforeAll(() => {
       return {
         ok: true,
         status: 200,
-        json: async () => [1, 2, 3].map(id => ({
-          id,
-          title: 'Fake Product ' + id,
-          image: 'http://example.com/product.jpg',
-          price: 9.99,
-          rating: { rate: 4.5, count: 100 },
-          category: id % 2 === 0 ? 'even' : 'odd'
-        }))
+        json: async () =>
+          [1, 2, 3].map((id) => ({
+            id,
+            title: 'Fake Product ' + id,
+            image: 'http://example.com/product.jpg',
+            price: 9.99,
+            rating: { rate: 4.5, count: 100 },
+            category: id % 2 === 0 ? 'even' : 'odd'
+          }))
       } as any;
     }
     const idMatch = /\/products\/(\d+)/.exec(str);
@@ -43,7 +44,7 @@ beforeAll(() => {
         price: 9.99,
         rating: { rate: 4.5, count: 100 },
         category: id % 2 === 0 ? 'even' : 'odd'
-      }),
+      })
     } as any;
   };
 });
@@ -80,7 +81,7 @@ describe('API e2e', () => {
     response = await request(server)
       .get(`/v1/clients/${clientId}/favorites`)
       .set('Authorization', `Bearer ${token}`);
-  expect(response.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(Array.isArray(response.body.data)).toBe(true);
     expect(response.body.data).toHaveLength(1);
     response = await request(server)
@@ -91,9 +92,7 @@ describe('API e2e', () => {
 
   it('lists products via /v1/products', async () => {
     const t = jwt.sign({ id: 'prod-user' }, env.jwtSecret);
-    const r = await request(server)
-      .get('/v1/products')
-      .set('Authorization', `Bearer ${t}`);
+    const r = await request(server).get('/v1/products').set('Authorization', `Bearer ${t}`);
     expect(r.status).toBe(200);
     expect(r.body).toHaveProperty('data');
     expect(Array.isArray(r.body.data)).toBe(true);
@@ -185,9 +184,7 @@ describe('API e2e', () => {
       .get(`/v1/clients/${clientId}`)
       .set('Authorization', `Bearer ${token5}`);
     expect(r.status).toBe(404);
-    const list = await request(server)
-      .get('/v1/clients')
-      .set('Authorization', `Bearer ${token5}`);
+    const list = await request(server).get('/v1/clients').set('Authorization', `Bearer ${token5}`);
     expect(list.status).toBe(200);
     expect(list.body.data.find((c: any) => c.id === clientId)).toBeUndefined();
   });
@@ -201,14 +198,12 @@ describe('API e2e', () => {
     // In tests we have no DB config so expect disabled
     expect(r.body.checks.database.status).toBe('disabled');
     expect(r.body.checks).toHaveProperty('fakestoreCircuit');
-    expect(['closed','open']).toContain(r.body.checks.fakestoreCircuit.status);
+    expect(['closed', 'open']).toContain(r.body.checks.fakestoreCircuit.status);
   });
 
   it('returns current user via /v1/me', async () => {
     const t = jwt.sign({ id: 'me-user' }, env.jwtSecret);
-    const r = await request(server)
-      .get('/v1/me')
-      .set('Authorization', `Bearer ${t}`);
+    const r = await request(server).get('/v1/me').set('Authorization', `Bearer ${t}`);
     expect(r.status).toBe(200);
     expect(r.body.user.id).toBe('me-user');
   });
@@ -219,9 +214,7 @@ describe('API e2e', () => {
   });
 
   it('issues token with admin role when hitting login with correct admin password', async () => {
-    const r = await request(server)
-      .post('/v1/login')
-      .send({ password: env.adminPassword });
+    const r = await request(server).post('/v1/login').send({ password: env.adminPassword });
     expect(r.status).toBe(200);
     expect(r.body).toHaveProperty('token');
     expect(r.body.user).toHaveProperty('id');
