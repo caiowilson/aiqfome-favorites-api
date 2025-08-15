@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ForbiddenError } from '../../../domain/errors';
+import { clientRepo } from '../../persistence/repositories';
 
 // Ownership check: user.id in JWT must match clientId path param (or id)
 export function ownershipMiddleware(req: Request, _res: Response, next: NextFunction) {
@@ -20,5 +21,20 @@ export function enforceClientOwnership(client: { ownerId: string }, req: Request
   const user = (req as any).user as { id: string };
   if (client.ownerId !== user.id) {
     throw new ForbiddenError();
+  }
+}
+
+// Middleware: load client from :clientId or :id and enforce ownership
+export async function loadClientAndAuthorize(req: Request, res: Response, next: NextFunction) {
+  try {
+    const id = req.params.clientId || req.params.id;
+    if (!id) return next();
+    const client = await clientRepo.findById(id);
+    if (!client) return res.status(404).json({ message: 'Client not found' });
+    enforceClientOwnership(client, req);
+    (req as any).client = client;
+    return next();
+  } catch (e) {
+    return next(e);
   }
 }
