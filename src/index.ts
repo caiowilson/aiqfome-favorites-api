@@ -12,6 +12,14 @@ async function start() {
     try {
       await runMigrations();
       console.log('Migrations applied');
+      // Optional: initial product sync for scalable listing
+      try {
+        const { syncProductsFromFakeStore } = await import('./infra/persistence/pg/productSync');
+        await syncProductsFromFakeStore();
+        console.log('Initial product sync completed');
+      } catch (e) {
+        console.warn('Product sync skipped or failed', e);
+      }
       // Seed admin user if not exists
       try {
         const existing = await clientRepo.findByEmail?.(env.adminUserEmail);

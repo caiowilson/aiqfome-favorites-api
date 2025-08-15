@@ -29,16 +29,18 @@ export function createServer() {
   const app = express();
   // Parse JSON request bodies
   app.use(json());
-  app.use(helmet({
-    contentSecurityPolicy: false // simplify for dev; enable & configure in prod
-  }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: false // simplify for dev; enable & configure in prod
+    })
+  );
   // Basic security / observability middleware
   app.use(cors());
   const generalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 100,
     standardHeaders: true,
-    legacyHeaders: false,
+    legacyHeaders: false
   });
   app.use(generalLimiter);
   // Metrics registry & default metrics (singletons guarded)
@@ -51,7 +53,7 @@ export function createServer() {
     name: 'http_request_duration_seconds',
     help: 'HTTP request duration in seconds',
     labelNames: ['method', 'route', 'status'],
-    buckets: [0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2,5]
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5]
   });
   app.use(pinoHttp());
   // Correlation / trace ID middleware
@@ -74,6 +76,8 @@ export function createServer() {
 
   // Swagger docs
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  // Raw OpenAPI JSON (for Postman/Hoppscotch import)
+  app.get('/docs.json', (_req, res) => res.json(swaggerSpec));
 
   // Liveness
   app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
@@ -93,7 +97,11 @@ export function createServer() {
       checks.database = { status: 'disabled' };
     }
     const c = circuitStatus();
-    checks.fakestoreCircuit = { status: c.open ? 'open' : 'closed', failures: c.failures, openUntil: c.openUntil };
+    checks.fakestoreCircuit = {
+      status: c.open ? 'open' : 'closed',
+      failures: c.failures,
+      openUntil: c.openUntil
+    };
     if (c.open) overall = 'degraded';
     const code = overall === 'not_ready' ? 503 : 200;
     res.status(code).json({ status: overall, checks });
@@ -145,11 +153,19 @@ export function createServer() {
    */
   app.get('/v1/admin/clients', authMiddleware, adminGuard, async (_req, res, next) => {
     try {
-      // Reuse existing repository logic via use case; import lazily to avoid cycles
+      // Use repository paging when available; fallback to findAll
       const { clientRepo } = await import('../persistence/repositories');
-      const result = await clientRepo.list({ page: 1, pageSize: 1000 });
-      res.json(result.items);
-    } catch (e) { next(e); }
+      const anyRepo: any = clientRepo as any;
+      if (typeof anyRepo.findPage === 'function') {
+        const { rows } = await anyRepo.findPage(0, 1000);
+        res.json(rows);
+      } else {
+        const rows = await clientRepo.findAll();
+        res.json(rows);
+      }
+    } catch (e) {
+      next(e);
+    }
   });
 
   /**
@@ -172,7 +188,9 @@ export function createServer() {
         return res.status(400).json({ code: 'MISSING_PASSWORD', message: 'Password is required' });
       }
       if (typeof password !== 'string' || password.length < 8) {
-        return res.status(400).json({ code: 'WEAK_PASSWORD', message: 'Password must be at least 8 characters' });
+        return res
+          .status(400)
+          .json({ code: 'WEAK_PASSWORD', message: 'Password must be at least 8 characters' });
       }
       // Determine if attempting admin login (when id/email omitted or matches admin seed)
       const targetId = id || env.adminUserId;
@@ -182,7 +200,9 @@ export function createServer() {
       const now = Date.now();
       const tracker = failureTracker[key];
       if (tracker && tracker.nextAllowed > now) {
-        return res.status(429).json({ code: 'ACCOUNT_LOCKED', message: 'Too many failed attempts. Try later.' });
+        return res
+          .status(429)
+          .json({ code: 'ACCOUNT_LOCKED', message: 'Too many failed attempts. Try later.' });
       }
       let isAdmin = false;
       if (isAdminAttempt) {
@@ -191,13 +211,20 @@ export function createServer() {
           const { clientRepo } = await import('../persistence/repositories');
           const adminClient = await clientRepo.findByEmail?.(env.adminUserEmail);
           const storedHash = (adminClient as any)?.passwordHash;
-          const ok = storedHash ? bcrypt.compareSync(password, storedHash) : password === env.adminPassword;
+          const ok = storedHash
+            ? bcrypt.compareSync(password, storedHash)
+            : password === env.adminPassword;
           if (!ok) {
             failureTracker[key] = {
               fails: tracker ? tracker.fails + 1 : 1,
-              nextAllowed: (tracker ? tracker.fails + 1 : 1) >= 5 ? now + Math.min(600000, 2 ** (tracker ? tracker.fails : 0) * 1000) : 0
+              nextAllowed:
+                (tracker ? tracker.fails + 1 : 1) >= 5
+                  ? now + Math.min(600000, 2 ** (tracker ? tracker.fails : 0) * 1000)
+                  : 0
             };
-            return res.status(401).json({ code: 'INVALID_CREDENTIALS', message: 'Invalid credentials' });
+            return res
+              .status(401)
+              .json({ code: 'INVALID_CREDENTIALS', message: 'Invalid credentials' });
           }
           isAdmin = true;
           if (tracker) delete failureTracker[key];
@@ -209,8 +236,13 @@ export function createServer() {
       const payload: any = { id: targetId };
       if (isAdmin) payload.role = 'admin';
       const token = jwt.sign(payload, env.jwtSecret, { expiresIn: '1h' });
-      return res.json({ token, user: { id: targetId, email: targetEmail, role: isAdmin ? 'admin' : 'user' } });
-    } catch (e) { next(e); }
+      return res.json({
+        token,
+        user: { id: targetId, email: targetEmail, role: isAdmin ? 'admin' : 'user' }
+      });
+    } catch (e) {
+      next(e);
+    }
   });
 
   // Mount client and favourite routers under the /v1/clients prefix

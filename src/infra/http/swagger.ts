@@ -7,18 +7,16 @@ export const swaggerSpec = swaggerJsdoc({
     info: {
       title: 'Favorites API',
       version,
-      description: 'API para gerenciamento de clientes e produtos favoritos (FakeStore).',
+      description: 'API para gerenciamento de clientes e produtos favoritos (FakeStore).'
     },
-    servers: [
-      { url: 'http://localhost:3000', description: 'Local' },
-    ],
+    servers: [{ url: 'http://localhost:3000', description: 'Local' }],
     components: {
       securitySchemes: {
         bearerAuth: {
           type: 'http',
           scheme: 'bearer',
-          bearerFormat: 'JWT',
-        },
+          bearerFormat: 'JWT'
+        }
       },
       schemas: {
         Client: {
@@ -29,8 +27,8 @@ export const swaggerSpec = swaggerJsdoc({
             name: { type: 'string' },
             email: { type: 'string' },
             createdAt: { type: 'string', format: 'date-time' },
-            updatedAt: { type: 'string', format: 'date-time' },
-          },
+            updatedAt: { type: 'string', format: 'date-time' }
+          }
         },
         Favorite: {
           type: 'object',
@@ -42,8 +40,8 @@ export const swaggerSpec = swaggerJsdoc({
             productImage: { type: 'string' },
             productPrice: { type: 'number' },
             productRating: { type: 'object' },
-            createdAt: { type: 'string', format: 'date-time' },
-          },
+            createdAt: { type: 'string', format: 'date-time' }
+          }
         },
         Product: {
           type: 'object',
@@ -98,11 +96,11 @@ export const swaggerSpec = swaggerJsdoc({
                 traceId: { type: 'string' },
                 details: { type: 'array', items: { type: 'string' } }
               },
-              required: ['code','message','traceId']
+              required: ['code', 'message', 'traceId']
             }
           }
-        },
-      },
+        }
+      }
     },
     security: [{ bearerAuth: [] }],
     paths: {
@@ -116,12 +114,38 @@ export const swaggerSpec = swaggerJsdoc({
         get: {
           summary: 'Readiness check',
           responses: {
-            '200': { description: 'Ready or degraded', content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string', enum: ['ready','degraded'] }, checks: { type: 'object' } } } } } },
-            '503': { description: 'Not ready', content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string', enum: ['not_ready'] }, checks: { type: 'object' } } } } } }
+            '200': {
+              description: 'Ready or degraded',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      status: { type: 'string', enum: ['ready', 'degraded'] },
+                      checks: { type: 'object' }
+                    }
+                  }
+                }
+              }
+            },
+            '503': {
+              description: 'Not ready',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      status: { type: 'string', enum: ['not_ready'] },
+                      checks: { type: 'object' }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
     }
   },
-  apis: ['src/infra/http/routes/*.ts'],
+  apis: ['src/infra/http/routes/*.ts']
 });
