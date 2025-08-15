@@ -1,5 +1,4 @@
-// NOTE: fixed relative paths (were one level too shallow) so the module
-// correctly imports shared configuration.
+// Corrected import paths.
 import { cache } from '../../config/cache';
 import { env } from '../../config/env';
 import { ProductNotFoundError, AppError } from '../../domain/errors';
@@ -15,7 +14,7 @@ const fakestoreReqDuration = new client.Histogram({
   name: 'fakestore_request_duration_seconds',
   help: 'Duration of FakeStore API requests in seconds',
   labelNames: ['operation', 'status'],
-  buckets: [0.05,0.1,0.25,0.5,1,2,5]
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 5]
 });
 const fakestoreCircuitOpen = new client.Gauge({
   name: 'fakestore_circuit_open',
@@ -78,7 +77,7 @@ export async function getProductById(productId: number) {
   if (circuitOpen()) {
     const fallback = cache.get<any>(key);
     if (fallback) return fallback; // serve stale
-  throw new AppError('External service unavailable', 503, 'FAKESTORE_UNAVAILABLE');
+    throw new AppError('External service unavailable', 503, 'FAKESTORE_UNAVAILABLE');
   }
   try {
     const end = fakestoreReqDuration.startTimer();
@@ -125,7 +124,7 @@ export async function listProducts() {
   if (cached) return cached;
   if (circuitOpen()) {
     if (cached) return cached;
-  throw new AppError('External service unavailable', 503, 'FAKESTORE_UNAVAILABLE');
+    throw new AppError('External service unavailable', 503, 'FAKESTORE_UNAVAILABLE');
   }
   try {
     const end = fakestoreReqDuration.startTimer();
