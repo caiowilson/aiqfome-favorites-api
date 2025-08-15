@@ -10,18 +10,18 @@ services:
       - db-data:/var/lib/postgresql/data
       - ./migrations:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app"]
+      test: ['CMD-SHELL', 'pg_isready -U app']
       interval: 10s
       timeout: 5s
       retries: 5
     ports:
-      - "5432:5432"
+      - '5432:5432'
 
   api:
     build:
       context: .
       target: dev
-    command: pnpm dev
+    command: ['sh', '-c', 'pnpm install && pnpm dev']
     volumes:
       - ./:/app
       - /app/node_modules
@@ -38,9 +38,13 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - '3000:3000'
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/healthz"]
+      test:
+        [
+          'CMD-SHELL',
+          'node -e "require(''http'').get(''http://localhost:3000/healthz'', r => process.exit(r.statusCode===200?0:1)).on(''error'', ()=>process.exit(1))"'
+        ]
       interval: 30s
       timeout: 5s
       retries: 6
