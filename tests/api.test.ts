@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { createServer } from '../src/infra/http/server';
 import jwt from 'jsonwebtoken';
 import { env } from '../src/config/env';
+import { Server } from 'http';
 
 // Provide a simple fetch stub for tests to avoid external HTTP requests.
 // This stub returns a deterministic product for any product ID. In a
@@ -49,11 +50,18 @@ beforeAll(() => {
 
 describe('API e2e', () => {
   const app = createServer();
+  let server: Server;
+  beforeAll(() => {
+    server = app.listen(0);
+  });
+  afterAll((done) => {
+    server.close(done);
+  });
   const token = jwt.sign({ id: 'test-user' }, env.jwtSecret);
 
   it('creates a client and manages favourites', async () => {
     // Create a new client
-    let response = await request(app)
+    let response = await request(server)
       .post('/v1/clients')
       .set('Authorization', `Bearer ${token}`)
       .send({ name: 'John Doe', email: 'john@example.com' });
@@ -61,7 +69,7 @@ describe('API e2e', () => {
     const clientId = response.body.id;
 
     // Add a favourite product
-    response = await request(app)
+    response = await request(server)
       .post(`/v1/clients/${clientId}/favorites`)
       .set('Authorization', `Bearer ${token}`)
       .send({ productId: 1 });
@@ -69,13 +77,13 @@ describe('API e2e', () => {
     expect(response.body.productId).toBe(1);
 
     // List favourites
-    response = await request(app)
+    response = await request(server)
       .get(`/v1/clients/${clientId}/favorites`)
       .set('Authorization', `Bearer ${token}`);
   expect(response.status).toBe(200);
     expect(Array.isArray(response.body.data)).toBe(true);
     expect(response.body.data).toHaveLength(1);
-    response = await request(app)
+    response = await request(server)
       .delete(`/v1/clients/${clientId}/favorites/1`)
       .set('Authorization', `Bearer ${token}`);
     expect(response.status).toBe(204);
@@ -83,7 +91,7 @@ describe('API e2e', () => {
 
   it('lists products via /v1/products', async () => {
     const t = jwt.sign({ id: 'prod-user' }, env.jwtSecret);
-    const r = await request(app)
+    const r = await request(server)
       .get('/v1/products')
       .set('Authorization', `Bearer ${t}`);
     expect(r.status).toBe(200);
@@ -91,13 +99,13 @@ describe('API e2e', () => {
     expect(Array.isArray(r.body.data)).toBe(true);
     expect(r.body.data.length).toBeGreaterThan(0);
     // test search filter
-    const rSearch = await request(app)
+    const rSearch = await request(server)
       .get('/v1/products?search=Fake')
       .set('Authorization', `Bearer ${t}`);
     expect(rSearch.status).toBe(200);
     expect(rSearch.body.data.length).toBe(r.body.data.length);
     // test category filter
-    const rCat = await request(app)
+    const rCat = await request(server)
       .get('/v1/products?category=even')
       .set('Authorization', `Bearer ${t}`);
     expect(rCat.status).toBe(200);
@@ -106,12 +114,12 @@ describe('API e2e', () => {
 
   it('rejects duplicate email', async () => {
     const token2 = jwt.sign({ id: 'u2' }, env.jwtSecret);
-    let r = await request(app)
+    let r = await request(server)
       .post('/v1/clients')
       .set('Authorization', `Bearer ${token2}`)
       .send({ name: 'Jane', email: 'dup@example.com' });
     expect(r.status).toBe(201);
-    r = await request(app)
+    r = await request(server)
       .post('/v1/clients')
       .set('Authorization', `Bearer ${token2}`)
       .send({ name: 'Other', email: 'dup@example.com' });
@@ -120,17 +128,17 @@ describe('API e2e', () => {
 
   it('rejects duplicate favorite', async () => {
     const token3 = jwt.sign({ id: 'u3' }, env.jwtSecret);
-    let r = await request(app)
+    let r = await request(server)
       .post('/v1/clients')
       .set('Authorization', `Bearer ${token3}`)
       .send({ name: 'Ana', email: 'ana@example.com' });
     const clientId = r.body.id;
-    r = await request(app)
+    r = await request(server)
       .post(`/v1/clients/${clientId}/favorites`)
       .set('Authorization', `Bearer ${token3}`)
       .send({ productId: 2 });
     expect(r.status).toBe(201);
-    r = await request(app)
+    r = await request(server)
       .post(`/v1/clients/${clientId}/favorites`)
       .set('Authorization', `Bearer ${token3}`)
       .send({ productId: 2 });
@@ -139,12 +147,12 @@ describe('API e2e', () => {
 
   it('returns 404 for non existent product', async () => {
     const token4 = jwt.sign({ id: 'u4' }, env.jwtSecret);
-    let r = await request(app)
+    let r = await request(server)
       .post('/v1/clients')
       .set('Authorization', `Bearer ${token4}`)
       .send({ name: 'Bob', email: 'bob@example.com' });
     const clientId = r.body.id;
-    r = await request(app)
+    r = await request(server)
       .post(`/v1/clients/${clientId}/favorites`)
       .set('Authorization', `Bearer ${token4}`)
       .send({ productId: 4040 });
@@ -152,32 +160,32 @@ describe('API e2e', () => {
   });
 
   it('requires auth', async () => {
-    const r = await request(app).get('/v1/clients');
+    const r = await request(server).get('/v1/clients');
     expect(r.status).toBe(401);
   });
 
   it('updates and soft deletes a client', async () => {
     const token5 = jwt.sign({ id: 'u5' }, env.jwtSecret);
-    let r = await request(app)
+    let r = await request(server)
       .post('/v1/clients')
       .set('Authorization', `Bearer ${token5}`)
       .send({ name: 'Carl', email: 'carl@example.com' });
     const clientId = r.body.id;
-    r = await request(app)
+    r = await request(server)
       .patch(`/v1/clients/${clientId}`)
       .set('Authorization', `Bearer ${token5}`)
       .send({ name: 'Carl Updated' });
     expect(r.status).toBe(200);
     expect(r.body.name).toBe('Carl Updated');
-    r = await request(app)
+    r = await request(server)
       .delete(`/v1/clients/${clientId}`)
       .set('Authorization', `Bearer ${token5}`);
     expect(r.status).toBe(204);
-    r = await request(app)
+    r = await request(server)
       .get(`/v1/clients/${clientId}`)
       .set('Authorization', `Bearer ${token5}`);
     expect(r.status).toBe(404);
-    const list = await request(app)
+    const list = await request(server)
       .get('/v1/clients')
       .set('Authorization', `Bearer ${token5}`);
     expect(list.status).toBe(200);
@@ -185,7 +193,7 @@ describe('API e2e', () => {
   });
 
   it('exposes readiness with disabled DB and closed circuit', async () => {
-    const r = await request(app).get('/ready');
+    const r = await request(server).get('/ready');
     expect(r.status).toBe(200);
     expect(r.body).toHaveProperty('status');
     expect(r.body).toHaveProperty('checks');
@@ -198,7 +206,7 @@ describe('API e2e', () => {
 
   it('returns current user via /v1/me', async () => {
     const t = jwt.sign({ id: 'me-user' }, env.jwtSecret);
-    const r = await request(app)
+    const r = await request(server)
       .get('/v1/me')
       .set('Authorization', `Bearer ${t}`);
     expect(r.status).toBe(200);
@@ -206,12 +214,12 @@ describe('API e2e', () => {
   });
 
   it('rejects login without password', async () => {
-    const r = await request(app).post('/v1/login').send({});
+    const r = await request(server).post('/v1/login').send({});
     expect(r.status).toBe(400);
   });
 
   it('issues token with admin role when hitting login with correct admin password', async () => {
-    const r = await request(app)
+    const r = await request(server)
       .post('/v1/login')
       .send({ password: env.adminPassword });
     expect(r.status).toBe(200);
