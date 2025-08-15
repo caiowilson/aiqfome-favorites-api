@@ -7,7 +7,11 @@
     "dev": "ts-node-dev src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "vitest",
+  "test": "vitest",
+  "test:run": "vitest run",
+  "test:watch": "vitest --watch",
+  "test:coverage": "vitest run --coverage",
+  "test:ci": "vitest run --coverage --reporter=verbose",
     "docker:up": "docker compose up api db",
     "docker:rebuild": "docker compose up --build api db",
     "docker:down": "docker compose down --remove-orphans"
