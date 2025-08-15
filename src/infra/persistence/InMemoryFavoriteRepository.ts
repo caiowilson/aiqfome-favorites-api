@@ -28,8 +28,7 @@ export class InMemoryFavoriteRepository implements FavoriteRepository {
 
   async findFavorite(clientId: string, productId: number): Promise<Favorite | null> {
     return (
-      this.favourites.find((f) => f.clientId === clientId && f.productId === productId) ||
-      null
+      this.favourites.find((f) => f.clientId === clientId && f.productId === productId) || null
     );
   }
 }

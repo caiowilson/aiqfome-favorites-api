@@ -10,7 +10,10 @@ import { getPool } from './connection';
 export async function runMigrations() {
   const dir = path.join(process.cwd(), 'migrations');
   if (!fs.existsSync(dir)) return;
-  const files = fs.readdirSync(dir).filter(f => /\.sql$/i.test(f)).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => /\.sql$/i.test(f))
+    .sort();
   if (!files.length) return;
   const conn = await getPool().connect();
   try {

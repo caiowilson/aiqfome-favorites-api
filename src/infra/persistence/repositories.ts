@@ -7,17 +7,17 @@ let pgLoaded = false;
 let PgClientRepoCls: any;
 let PgFavoriteRepoCls: any;
 function loadPgIfNeeded() {
-	if (pgLoaded || !env.dbHost) return;
-	try {
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		PgClientRepoCls = require('./pg/PgClientRepository').PgClientRepository;
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		PgFavoriteRepoCls = require('./pg/PgFavoriteRepository').PgFavoriteRepository;
-		pgLoaded = true;
-	} catch (e) {
-		// Fallback silently to in-memory if pg modules not available
-		pgLoaded = false;
-	}
+  if (pgLoaded || !env.dbHost) return;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    PgClientRepoCls = require('./pg/PgClientRepository').PgClientRepository;
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    PgFavoriteRepoCls = require('./pg/PgFavoriteRepository').PgFavoriteRepository;
+    pgLoaded = true;
+  } catch (e) {
+    // Fallback silently to in-memory if pg modules not available
+    pgLoaded = false;
+  }
 }
 
 /**

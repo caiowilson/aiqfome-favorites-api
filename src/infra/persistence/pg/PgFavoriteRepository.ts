@@ -15,15 +15,21 @@ export class PgFavoriteRepository implements FavoriteRepository {
         fav.productImage,
         fav.productPrice,
         fav.productRating,
-        fav.createdAt,
+        fav.createdAt
       ]
     );
   }
   async removeFavorite(clientId: string, productId: number): Promise<void> {
-    await getPool().query(`DELETE FROM favorites WHERE client_id=$1 AND product_id=$2`, [clientId, productId]);
+    await getPool().query(`DELETE FROM favorites WHERE client_id=$1 AND product_id=$2`, [
+      clientId,
+      productId
+    ]);
   }
   async getFavoritesByClient(clientId: string): Promise<Favorite[]> {
-    const { rows } = await getPool().query(`SELECT * FROM favorites WHERE client_id=$1 ORDER BY created_at DESC`, [clientId]);
+    const { rows } = await getPool().query(
+      `SELECT * FROM favorites WHERE client_id=$1 ORDER BY created_at DESC`,
+      [clientId]
+    );
     return rows.map(this.map);
   }
   async findFavorite(clientId: string, productId: number): Promise<Favorite | null> {
@@ -34,7 +40,11 @@ export class PgFavoriteRepository implements FavoriteRepository {
     if (!rows[0]) return null;
     return this.map(rows[0]);
   }
-  async findPageByClient(clientId: string, offset: number, limit: number): Promise<{ rows: Favorite[]; total: number }> {
+  async findPageByClient(
+    clientId: string,
+    offset: number,
+    limit: number
+  ): Promise<{ rows: Favorite[]; total: number }> {
     const pool = getPool();
     const { rows } = await pool.query(
       `SELECT * FROM favorites WHERE client_id=$1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
@@ -54,8 +64,8 @@ export class PgFavoriteRepository implements FavoriteRepository {
       productTitle: row.product_title,
       productImage: row.product_image,
       productPrice: Number(row.product_price),
-  productRating: row.product_rating as ProductRatingSnapshot,
-      createdAt: row.created_at,
+      productRating: row.product_rating as ProductRatingSnapshot,
+      createdAt: row.created_at
     };
   }
 }

@@ -11,7 +11,7 @@ export function getPool(): Pool {
       user: env.dbUser,
       password: env.dbPassword,
       database: env.dbName,
-      max: 10,
+      max: 10
     });
   }
   return pool;
