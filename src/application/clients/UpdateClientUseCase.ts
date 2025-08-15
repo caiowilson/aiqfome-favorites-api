@@ -9,10 +9,7 @@ import { ClientNotFoundError, EmailAlreadyExistsError } from '../../domain/error
 export class UpdateClientUseCase {
   constructor(private clientRepo: ClientRepository) {}
 
-  async execute(
-    clientId: string,
-    { name, email }: { name?: string; email?: string }
-  ) {
+  async execute(clientId: string, { name, email }: { name?: string; email?: string }) {
     const client = await this.clientRepo.findById(clientId);
     if (!client) {
       throw new ClientNotFoundError();

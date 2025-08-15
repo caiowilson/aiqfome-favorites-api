@@ -10,7 +10,15 @@ import { randomUUID } from 'crypto';
 export class CreateClientUseCase {
   constructor(private clientRepo: ClientRepository) {}
 
-  async execute({ name, email, ownerId }: { name: string; email: string; ownerId: string }): Promise<Client> {
+  async execute({
+    name,
+    email,
+    ownerId
+  }: {
+    name: string;
+    email: string;
+    ownerId: string;
+  }): Promise<Client> {
     const existing = await this.clientRepo.findByEmail(email);
     if (existing) {
       throw new EmailAlreadyExistsError();
@@ -18,12 +26,12 @@ export class CreateClientUseCase {
     const now = new Date();
     const client: Client = {
       id: randomUUID(),
-  ownerId,
+      ownerId,
       name,
       email,
       createdAt: now,
       updatedAt: now,
-      deletedAt: null,
+      deletedAt: null
     };
     await this.clientRepo.create(client);
     return client;

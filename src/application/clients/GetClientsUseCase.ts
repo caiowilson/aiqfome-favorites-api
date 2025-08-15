@@ -10,6 +10,6 @@ export class GetClientsUseCase {
 
   async execute(ownerId?: string): Promise<Client[]> {
     const all = await this.clientRepo.findAll();
-    return ownerId ? all.filter(c => c.ownerId === ownerId) : all;
+    return ownerId ? all.filter((c) => c.ownerId === ownerId) : all;
   }
 }
