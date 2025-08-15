@@ -1,9 +1,6 @@
 import { ClientRepository } from '../../domain/interfaces/ClientRepository';
 import { FavoriteRepository } from '../../domain/interfaces/FavoriteRepository';
-import {
-  ClientNotFoundError,
-  FavoriteAlreadyExistsError,
-} from '../../domain/errors';
+import { ClientNotFoundError, FavoriteAlreadyExistsError } from '../../domain/errors';
 import { Favorite, ProductRatingSnapshot } from '../../domain/entities/Favorite';
 import { getProductById } from '../../infra/external/FakeStoreService';
 import { randomUUID } from 'crypto';
@@ -37,8 +34,8 @@ export class AddFavoriteUseCase {
       productTitle: product.title,
       productImage: product.image,
       productPrice: product.price,
-  productRating: product.rating as ProductRatingSnapshot,
-      createdAt: new Date(),
+      productRating: product.rating as ProductRatingSnapshot,
+      createdAt: new Date()
     };
     await this.favRepo.addFavorite(fav);
     return fav;
